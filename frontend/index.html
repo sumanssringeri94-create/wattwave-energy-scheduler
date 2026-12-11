@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WattWave — Energy-Aware Wi-Fi Scheduler</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span class="brand-name">WattWave</span>
+        <span class="sim-pill">SIMULATED DATA</span>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="key-field" for="operator-key">
+          <span class="key-label">Operator key</span>
+          <input
+            id="operator-key"
+            type="password"
+            value="demo-operator-key"
+            autocomplete="off"
+            placeholder="Enter operator key"
+            aria-label="Operator API key"
+          >
+        </label>
+        <button
+          id="theme-toggle"
+          type="button"
+          class="btn btn-ghost btn-icon"
+          aria-pressed="false"
+          aria-label="Toggle dark mode"
+        >
+          <span id="theme-icon" aria-hidden="true">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-stack">
+    <section class="hero" aria-labelledby="hero-heading">
+      <p class="eyebrow">Campus Wireless Energy Scheduler · SDG 7 Prototype</p>
+      <h1 id="hero-heading" class="hero-title">
+        Sleep smarter. Save energy. Keep every user connected.
+      </h1>
+      <p class="hero-subtitle">
+        Simulate 24 hours across an 8-AP campus floor to cut idle Wi-Fi power without breaking coverage or service quality.
+      </p>
+      <div class="hero-cta">
+        <button id="run-btn" type="button" class="btn btn-primary btn-lg">
+          Run simulation
+        </button>
+        <span id="run-status-hint" class="status-hint" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden>
+      <div class="error-banner-body">
+        <strong id="error-title">Unable to complete action</strong>
+        <p id="error-message"></p>
+      </div>
+      <button id="error-dismiss" type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss error">
+        Dismiss
+      </button>
+    </div>
+
+    <section class="card controls-card" aria-label="Simulation controls">
+      <div class="controls-grid">
+        <div class="control-group">
+          <span class="control-label">Scenario</span>
+          <div class="segmented" role="group" aria-label="Traffic scenario">
+            <button id="scenario-normal" type="button" class="seg-btn is-active" aria-pressed="true" data-surge="false">
+              Normal day
+            </button>
+            <button id="scenario-surge" type="button" class="seg-btn" aria-pressed="false" data-surge="true">
+              Exam-night surge
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="run-name">Run label</label>
+          <input id="run-name" type="text" maxlength="60" value="Normal day" placeholder="e.g. Exam revision test">
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="past-runs">Past runs (SQLite)</label>
+          <select id="past-runs" aria-label="Select a past simulation run">
+            <option value="">No saved runs yet</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="advanced-wrap">
+        <button
+          id="advanced-toggle"
+          type="button"
+          class="advanced-toggle"
+          aria-expanded="false"
+          aria-controls="advanced-panel"
+        >
+          <span>Advanced QoS constraints</span>
+          <span id="advanced-chevron" class="chevron" aria-hidden="true">+</span>
+        </button>
+
+        <div id="advanced-panel" class="advanced-panel" hidden>
+          <p class="panel-note">
+            Adjusting any threshold re-computes the AP schedule on the server. Invalid values trigger validation feedback without saving bad runs.
+          </p>
+          <div class="qos-grid">
+            <div class="qos-field">
+              <div class="qos-header">
+                <label for="qos-rssi-num">Min signal (RSSI dBm)</label>
+                <span id="qos-rssi-badge" class="qos-badge">-67.0 dBm</span>
+              </div>
+              <div class="qos-inputs">
+                <input id="qos-rssi-range" type="range" min="-85" max="-50" step="0.5" value="-67" aria-label="Minimum RSSI slider">
+                <input id="qos-rssi-num" type="number" step="0.5" value="-67" aria-label="Minimum RSSI value">
+              </div>
+              <span class="qos-range-hint">Allowed: -85 to -50 dBm</span>
+            </div>
+
+            <div class="qos-field">
+              <div class="qos-header">
+                <label for="qos-area-num">Min area coverage</label>
+                <span id="qos-area-badge" class="qos-badge">95%</span>
+              </div>
+              <div class="qos-inputs">
+                <input id="qos-area-range" type="range" min="0.5" max="1" step="0.01" value="0.95" aria-label="Minimum area coverage slider">
+                <input id="qos-area-num" type="number" step="0.01" value="0.95" aria-label="Minimum area coverage value">
+              </div>
+              <span class="qos-range-hint">Allowed: 0.50 to 1.00</span>
+            </div>
+
+            <div class="qos-field">
+              <div class="qos-header">
+                <label for="qos-user-num">Min user coverage</label>
+                <span id="qos-user-badge" class="qos-badge">98%</span>
+              </div>
+              <div class="qos-inputs">
+                <input id="qos-user-range" type="range" min="0.5" max="1" step="0.01" value="0.98" aria-label="Minimum user coverage slider">
+                <input id="qos-user-num" type="number" step="0.01" value="0.98" aria-label="Minimum user coverage value">
+              </div>
+              <span class="qos-range-hint">Allowed: 0.50 to 1.00</span>
+            </div>
+
+            <div class="qos-field">
+              <div class="qos-header">
+                <label for="qos-util-num">Max AP utilisation</label>
+                <span id="qos-util-badge" class="qos-badge">70%</span>
+              </div>
+              <div class="qos-inputs">
+                <input id="qos-util-range" type="range" min="0.3" max="0.95" step="0.01" value="0.7" aria-label="Maximum utilisation slider">
+                <input id="qos-util-num" type="number" step="0.01" value="0.7" aria-label="Maximum utilisation value">
+              </div>
+              <span class="qos-range-hint">Allowed: 0.30 to 0.95</span>
+            </div>
+
+            <div class="qos-field">
+              <div class="qos-header">
+                <label for="qos-mbps-num">Demand per user (Mbps)</label>
+                <span id="qos-mbps-badge" class="qos-badge">1.5 Mbps</span>
+              </div>
+              <div class="qos-inputs">
+                <input id="qos-mbps-range" type="range" min="0.1" max="10" step="0.1" value="1.5" aria-label="Demand per user slider">
+                <input id="qos-mbps-num" type="number" step="0.1" value="1.5" aria-label="Demand per user value">
+              </div>
+              <span class="qos-range-hint">Allowed: 0.1 to 10.0 Mbps</span>
+            </div>
+
+            <div class="qos-field">
+              <div class="qos-header">
+                <label for="qos-headroom-num">Forecast headroom</label>
+                <span id="qos-headroom-badge" class="qos-badge">1.15x</span>
+              </div>
+              <div class="qos-inputs">
+                <input id="qos-headroom-range" type="range" min="1" max="2" step="0.05" value="1.15" aria-label="Forecast headroom slider">
+                <input id="qos-headroom-num" type="number" step="0.05" value="1.15" aria-label="Forecast headroom value">
+              </div>
+              <span class="qos-range-hint">Allowed: 1.00 to 2.00</span>
+            </div>
+          </div>
+
+          <div class="advanced-footer">
+            <button id="reset-qos-btn" type="button" class="btn btn-ghost btn-sm">
+              Reset defaults
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="skeleton-section" class="skeleton-grid" hidden aria-hidden="true">
+      <div class="card skeleton-card"><div class="skeleton-line w-40"></div><div class="skeleton-line w-70 tall"></div></div>
+      <div class="card skeleton-card"><div class="skeleton-line w-40"></div><div class="skeleton-line w-70 tall"></div></div>
+      <div class="card skeleton-card"><div class="skeleton-line w-40"></div><div class="skeleton-line w-70 tall"></div></div>
+      <div class="card skeleton-card"><div class="skeleton-line w-40"></div><div class="skeleton-line w-70 tall"></div></div>
+    </div>
+
+    <div id="results-region" class="results-stack">
+      <section class="stats-grid" aria-label="Key smart-scheduler metrics">
+        <article class="card stat-card">
+          <p class="stat-label">Smart energy (24 h)</p>
+          <p class="stat-value"><span id="stat-energy">--</span> <span class="stat-unit">kWh</span></p>
+          <p id="stat-run-meta" class="stat-sub">Run a simulation or pick a past run</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">Saving vs always-on</p>
+          <p class="stat-value"><span id="stat-saving">--</span><span class="stat-unit">%</span></p>
+          <p class="stat-sub">Daily electricity saved</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">QoS breach slots</p>
+          <p class="stat-value"><span id="stat-breaches">--</span> <span class="stat-unit">/ 96</span></p>
+          <p id="stat-breach-sub" class="stat-sub">15-minute intervals failing rules</p>
+        </article>
+        <article class="card stat-card">
+          <p class="stat-label">AP-hours asleep</p>
+          <p class="stat-value"><span id="stat-sleep">--</span> <span class="stat-unit">hrs</span></p>
+          <p class="stat-sub">Out of 192 total AP-hours</p>
+        </article>
+      </section>
+
+      <section aria-labelledby="strategy-heading">
+        <div class="section-head">
+          <h2 id="strategy-heading">Strategy comparison</h2>
+          <p class="section-sub">How three scheduling policies balance daily energy use against service quality.</p>
+        </div>
+        <div id="strategy-cards" class="strategy-grid">
+          <article class="card strategy-card" data-strategy="always_on">
+            <div class="strategy-top">
+              <h3>Always On</h3>
+              <span class="tag">Baseline</span>
+            </div>
+            <p class="strategy-desc">Keeps all 8 access points at full power around the clock, even in empty rooms overnight.</p>
+            <dl class="strategy-metrics">
+              <div><dt>Energy</dt><dd id="cmp-always_on-energy">-- kWh</dd></div>
+              <div><dt>Saving</dt><dd id="cmp-always_on-saving">0%</dd></div>
+              <div><dt>Breaches</dt><dd id="cmp-always_on-breaches">-- / 96</dd></div>
+              <div><dt>Asleep</dt><dd id="cmp-always_on-sleep">-- AP-hrs</dd></div>
+            </dl>
+          </article>
+
+          <article class="card strategy-card" data-strategy="night_timer">
+            <div class="strategy-top">
+              <h3>Night Timer</h3>
+              <span class="tag">Fixed clock</span>
+            </div>
+            <p class="strategy-desc">Sleeps non-anchor APs from 22:00 to 06:00 regardless of late-night library or lab activity.</p>
+            <dl class="strategy-metrics">
+              <div><dt>Energy</dt><dd id="cmp-night_timer-energy">-- kWh</dd></div>
+              <div><dt>Saving</dt><dd id="cmp-night_timer-saving">--%</dd></div>
+              <div><dt>Breaches</dt><dd id="cmp-night_timer-breaches">-- / 96</dd></div>
+              <div><dt>Asleep</dt><dd id="cmp-night_timer-sleep">-- AP-hrs</dd></div>
+            </dl>
+          </article>
+
+          <article class="card strategy-card is-recommended" data-strategy="smart">
+            <div class="strategy-top">
+              <h3>WattWave Smart</h3>
+              <span class="tag tag-accent">Recommended</span>
+            </div>
+            <p class="strategy-desc">Predicts next-slot demand with headroom, checks signal and capacity rules, and keeps anchor APs awake.</p>
+            <dl class="strategy-metrics">
+              <div><dt>Energy</dt><dd id="cmp-smart-energy">-- kWh</dd></div>
+              <div><dt>Saving</dt><dd id="cmp-smart-saving">--%</dd></div>
+              <div><dt>Breaches</dt><dd id="cmp-smart-breaches">-- / 96</dd></div>
+              <div><dt>Asleep</dt><dd id="cmp-smart-sleep">-- AP-hrs</dd></div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="charts-grid" aria-label="24-hour simulation charts">
+        <article class="card chart-card">
+          <div class="chart-head">
+            <div>
+              <h2>Power draw over 24 hours</h2>
+              <p class="chart-sub">Total campus AP wattage (W) per 15-minute slot</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="power-chart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="chart-head">
+            <div>
+              <h2>Active users over 24 hours</h2>
+              <p class="chart-sub">Simulated campus occupancy across all 8 zones</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="users-chart"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="map-section" aria-labelledby="map-heading">
+        <div class="section-head map-section-head">
+          <div>
+            <h2 id="map-heading">Campus floor map (60 × 30 m)</h2>
+            <p class="section-sub">Inspect Smart scheduler AP power states at any 15-minute interval. Click any AP to review.</p>
+          </div>
+          <div class="legend" aria-label="AP power state legend">
+            <span class="legend-item"><span class="dot dot-full" aria-hidden="true"></span>FULL (12–20 W)</span>
+            <span class="legend-item"><span class="dot dot-low" aria-hidden="true"></span>LOW (7–11 W)</span>
+            <span class="legend-item"><span class="dot dot-sleep" aria-hidden="true"></span>SLEEP (1.5 W)</span>
+          </div>
+        </div>
+
+        <div class="map-layout">
+          <div class="card map-card">
+            <div class="time-bar">
+              <button id="play-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">
+                Play
+              </button>
+              <div class="time-slider-wrap">
+                <label class="sr-only" for="slot-slider">Time of day slot</label>
+                <input id="slot-slider" type="range" min="0" max="95" value="32" step="1">
+              </div>
+              <div class="time-readout">
+                <span id="slot-time" class="time-clock">08:00</span>
+                <span id="slot-summary" class="time-meta">Slot 32 · -- W · -- users</span>
+              </div>
+            </div>
+
+            <div class="svg-wrap">
+              <svg
+                id="floor-svg"
+                viewBox="0 0 600 300"
+                role="img"
+                aria-label="60 by 30 metre campus floor map with 8 zones and 8 Wi-Fi access points"
+              ></svg>
+            </div>
+          </div>
+
+          <aside id="ap-panel" class="card ap-panel" aria-label="Selected access point inspector">
+            <div id="ap-empty" class="ap-empty">
+              <h3>Select an access point</h3>
+              <p>Click any AP circle on the floor map (or tab to it and press Enter) to inspect its state, user load, and scheduling reason.</p>
+            </div>
+
+            <div id="ap-details" class="ap-details" hidden>
+              <div class="ap-detail-head">
+                <div>
+                  <h3 id="ap-title">AP1 · Classroom A</h3>
+                  <p id="ap-subtitle" class="ap-subtitle">Slot 08:00</p>
+                </div>
+                <span id="ap-state-pill" class="state-pill">FULL</span>
+              </div>
+
+              <dl class="ap-metrics">
+                <div><dt>Utilisation</dt><dd id="ap-util">0%</dd></div>
+                <div><dt>Connected users</dt><dd id="ap-users">0.0</dd></div>
+                <div><dt>Role</dt><dd id="ap-role">Standard AP</dd></div>
+              </dl>
+
+              <div class="ap-reason-box">
+                <span class="reason-label">Why the scheduler chose this state</span>
+                <p id="ap-reason"></p>
+              </div>
+
+              <div class="ap-review-box">
+                <label class="control-label" for="decision-note">Operator review (optional note)</label>
+                <input id="decision-note" type="text" maxlength="200" placeholder="e.g. Verified night class schedule">
+                <div class="review-actions">
+                  <button id="accept-btn" type="button" class="btn btn-primary btn-sm">Accept</button>
+                  <button id="reject-btn" type="button" class="btn btn-secondary btn-sm">Reject</button>
+                </div>
+                <p class="review-disclaimer">
+                  Review log only: recording Accept or Reject saves an audit note in SQLite and does not change the simulation.
+                </p>
+              </div>
+
+              <div class="review-log-wrap">
+                <h4>Recent operator decisions</h4>
+                <ul id="decision-list" class="decision-list"></ul>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="card tradeoffs-card" aria-labelledby="tradeoffs-heading">
+        <div class="section-head">
+          <h2 id="tradeoffs-heading">Service trade-offs &amp; model limits</h2>
+          <p id="tradeoffs-lead" class="section-sub">Checking whether energy savings stayed within coverage, load, and latency targets.</p>
+        </div>
+
+        <div class="tradeoffs-grid">
+          <div class="tradeoff-col">
+            <h3>Observed breaches &amp; latency</h3>
+            <p class="latency-line">
+              Worst estimated latency proxy (Smart): <strong id="worst-latency">-- ms</strong>
+            </p>
+            <p class="plain-explain">
+              Latency is estimated with a simple queuing curve (M/M/1 proxy) as AP utilisation rises toward 95%. It is not a live packet ping.
+            </p>
+            <div id="breach-box" class="breach-box">
+              <p id="breach-summary" class="breach-summary"></p>
+              <ul id="breach-list" class="breach-list"></ul>
+            </div>
+          </div>
+
+          <div class="tradeoff-col">
+            <h3>What this prototype simplifies</h3>
+            <ul class="limits-list">
+              <li><strong>Synthetic occupancy:</strong> User counts follow fixed 15-minute campus curves rather than live Wi-Fi logs.</li>
+              <li><strong>Assumed power curves:</strong> Wattage (1.5 W sleep, 7–11 W low, 12–20 W full) represents typical enterprise APs, not a hardware meter.</li>
+              <li><strong>Open-floor radio:</strong> Signal strength uses a smooth distance curve with no concrete walls, interference, or client roaming delay.</li>
+              <li><strong>Instant wake-up &amp; LOW range:</strong> Waking an AP is instantaneous in the model, and LOW power lowers throughput capacity while keeping transmission range.</li>
+              <li><strong>Greedy per-slot heuristic:</strong> Evaluates APs one at a time from quietest to busiest; fast and explainable, though not guaranteed globally optimal.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>WattWave · All traffic, signal, power, and latency data is <strong>SIMULATED</strong>.</p>
+      <p class="footer-meta">IEEE Week 2026 · Takeoff to Tech</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/vendor/chart.umd.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
